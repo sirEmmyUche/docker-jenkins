@@ -1,0 +1,5 @@
+git
+.gitignore
+./main-server/node_modules
+./transcoding-service/node_modules
+.env

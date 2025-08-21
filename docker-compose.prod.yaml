@@ -1,0 +1,200 @@
+# version: "3.8"
+
+networks:
+  app_network:
+    driver: bridge
+
+services:
+  main-server:
+    image: groovvee/main-server:${IMAGE_TAG}
+    build:
+      context: ./main-server
+      dockerfile: dockerfile.prod
+    ports:
+      - "8080:8080"
+    networks:
+      - app_network
+    depends_on:
+      mysql:
+        condition: service_healthy  # Keep healthy check for MySQL
+      redis:
+        condition: service_healthy
+      kafka: 
+        condition: service_started # Depend on kafka starting (no health check)
+      minio:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+    command: ["./wait-for-mysql.sh", "npm", "run", "start"]
+    environment:
+      NODE_ENV: production
+      DB_HOST: mysql
+      MINIO_ENDPOINT: minio
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    env_file:
+      - .env
+    restart: unless-stopped
+
+  transcoding-service:
+    image: groovvee/transcoding-service:${IMAGE_TAG}
+    build:
+      context: ./transcoding-service
+    networks:
+      - app_network
+    depends_on:
+      kafka: 
+        condition: service_started # Depend on kafka starting (no health check)
+      minio:
+        condition: service_healthy
+    command: ["npm", "run", "start"]
+    environment:
+      NODE_ENV: production
+      MINIO_ENDPOINT: minio
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    env_file:
+      - .env
+    restart: unless-stopped
+
+  audio-transcoder:
+    image: groovvee/audio-transcoder:${IMAGE_TAG}
+    build:
+      context: ./audio-transcoder
+    networks:
+      - app_network
+    depends_on:
+      kafka:  
+        condition: service_started # Depend on kafka starting (no health check)
+      minio:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+    command: ["npm", "run", "start"]
+    environment:
+      NODE_ENV: production
+      MINIO_ENDPOINT: minio
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    env_file:
+      - .env
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_USERNAME: ${DB_USERNAME}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_ROOT_HOST: "%"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - app_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "${DB_USERNAME}", "-p${DB_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7.2.4
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - app_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    networks:
+      - app_network
+    depends_on:
+      - zookeeper  # Simple list format for default dependency (service_started)
+    restart: unless-stopped
+    # healthcheck:
+    #   test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+    #   interval: 5s
+    #   timeout: 10s
+    #   retries: 10
+    #   start_period: 30s
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    networks:
+      - app_network
+    restart: unless-stopped
+    # healthcheck: []  # Disabled as requested
+
+  opensearch:
+    image: opensearchproject/opensearch:2.13.0
+    environment:
+      - plugins.security.disabled=true
+      - cluster.name=opensearch-cluster
+      - node.name=opensearch
+      - discovery.seed_hosts=opensearch
+      - cluster.initial_cluster_manager_nodes=opensearch
+      - bootstrap.memory_lock=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    networks:
+      - app_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-f", "http://localhost:9200/_cluster/health"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  minio:
+    image: quay.io/minio/minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    command: server /data --console-address ":9001"
+    networks:
+      - app_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  mysql_data:
+  redis_data:
+  opensearch_data:
+  minio_data:

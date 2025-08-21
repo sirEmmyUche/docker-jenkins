@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>WebSocket Test</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+    <script>
+        const socket = io('http://localhost:8080', {
+            path: '/api/v1/ws'
+        });
+
+        socket.on('connect', () => {
+            console.log('WebSocket Connected');
+        });
+
+        socket.on('connect_error', (error) => {
+            console.error('Connection Error:', error);
+        });
+    </script>
+</body>
+</html>

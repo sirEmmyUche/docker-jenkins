@@ -1,0 +1,13 @@
+{
+    "apps" : [
+        {
+            "name"        : "groovvee-api-server",
+            "script"      : "./app.js",
+            "watch"       : false,
+            "env": {
+                "NODE_ENV": "production", 
+                "PORT": 8080
+            }
+        }
+    ]
+  }

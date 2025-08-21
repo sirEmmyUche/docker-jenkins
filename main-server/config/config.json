@@ -1,0 +1,79 @@
+{
+    "environment": {
+        "DEBUG_MODE": "$env:SERVER_DEBUG_MODE",
+        "COMPRESS_SERVER_RESPONSE": "$env:COMPRESS_SERVER_RESPONSE",
+        "ENCRYPT_SECRET_KEY": "$env:ENCRYPT_SECRET_KEY",
+        "JWT_ISSUER": "$env:JWT_ISSUER",
+        "JWT_AUDIENCE": "$env:JWT_AUDIENCE",
+        "JWT_ENCRYPT_SECRET": "$env:JWT_ENCRYPT_SECRET",
+        "SMTP_SERVER": "$env:SMTP_SERVER",
+        "SMTP_PORT": "$env:SMTP_PORT",
+        "SMTP_USERNAME": "$env:SMTP_USERNAME",
+        "SMTP_PASSWORD": "$env:SMTP_PASSWORD",
+        "SMTP_FROM": "$env:SMTP_FROM",
+        "TWILIO_ACCOUNT_SID": "$env:TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN": "$env:TWILIO_AUTH_TOKEN",
+        "TWILIO_SERVICE_ID": "$env:TWILIO_SERVICE_ID",
+        "POSTMARK_API_TOKEN": "$env:POSTMARK_API_TOKEN",
+        "AWS_ACCESS_KEY_ID": "$env:AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY": "$env:AWS_SECRET_ACCESS_KEY",
+        "AWS_BUCKET_REGION": "$env:AWS_BUCKET_REGION",
+        "AWS_INPUT_BUCKET_NAME": "$env:AWS_INPUT_BUCKET_NAME",
+        "AWS_OUTPUT_BUCKET_NAME": "$env:AWS_OUTPUT_BUCKET_NAME",
+        "AWS_DISTRIBUTION_DOMAIN_NAME": "$env:AWS_DISTRIBUTION_DOMAIN_NAME",
+        "AWS_MSK_BROKERS": "$env:AWS_MSK_BROKERS",
+        "INGEST_SCHEDULER_SERVER_URL": "$env:INGEST_SCHEDULER_SERVER_URL",
+        "PAYSTACK_TEST_SECRET_KEY":"PAYSTACK_TEST_SECRET_KEY",
+        "MORE_HERE": "add global variables here"
+    },
+
+    "development": {
+        "config_id": "development",
+        "rate_limit": {
+            "time_window": 60,
+            "tokens": 100
+        },
+        "user_login": {
+            "max_trial": 4
+        },
+        "port": "$env:PORT|8080",
+        "db": {
+            "mysql": {
+                "connection_limit": 10,
+                "host": "$env:DB_HOST",
+                "database": "$env:DB_DATABASE",
+                "username": "$env:DB_USERNAME",
+                "password": "$env:DB_PASSWORD"
+            },
+            "redis": {
+                "host": "$env:REDISCLOUD_HOST", 
+                "port": "$env:REDISCLOUD_PORT"
+            }
+        }
+    },
+
+    "production": {
+        "config_id": "production",
+        "rate_limit": {
+            "time_window": 60,
+            "tokens": 100
+        },
+        "user_login": {
+            "max_trial": 4
+        },
+        "port": "$env:PORT",
+        "db": {
+            "mysql": {
+                "connection_limit": 10,
+                "host": "$env:DB_HOST",
+                "database": "$env:DB_DATABASE",
+                "username": "$env:DB_USERNAME",
+                "password": "$env:DB_PASSWORD"
+            },
+            "redis": {
+                "host": "$env:REDISCLOUD_HOST", 
+                "port": "$env:REDISCLOUD_PORT"
+            }
+        }
+    }
+}

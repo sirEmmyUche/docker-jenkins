@@ -1,0 +1,32 @@
+# Base Dockerfile for main-server
+FROM node:18
+
+# Install ffmpeg and mariadb-client
+RUN apt-get update && apt-get install -y \
+    ffmpeg \
+    mariadb-client
+
+WORKDIR /usr/src/app
+COPY package*.json ./
+RUN npm install
+COPY . .
+# Copy and make wait-for-mysql.sh executable
+COPY wait-for-mysql.sh .
+RUN chmod +x wait-for-mysql.sh
+# Default command (overridden by docker-compose in production)
+CMD ["npm", "run", "start"]
+
+
+# # Base Dockerfile for main-server
+# FROM node:18
+# # Install ffmpeg and mysql-client for mysqladmin
+# RUN apt-get update && apt-get install -y ffmpeg mysql-client
+# WORKDIR /usr/src/app
+# COPY package*.json ./
+# RUN npm install
+# COPY . .
+# # Copy and make wait-for-mysql.sh executable
+# COPY wait-for-mysql.sh .
+# RUN chmod +x wait-for-mysql.sh
+# # Default command (overridden by docker-compose in production)
+# CMD ["npm", "run", "start"]

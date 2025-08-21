@@ -1,0 +1,87 @@
+{
+    "transcode": {
+        "video": {
+            "resolutions": [
+                { "width": 2560, "height": 1440, "bitrate": "9M" },
+                { "width": 1920, "height": 1080, "bitrate": "6M" },
+                { "width": 1280, "height": 720, "bitrate": "4M" },
+                { "width": 848, "height": 480, "bitrate": "2500K" },
+                { "width": 640, "height": 360, "bitrate": "1250K" }
+            ],
+            "codec_option": {
+                "name": "AVC",
+                "profile": "high",
+                "level": 4.2
+            },
+            "screenshots": {
+                "count": 4, 
+                "size": { "width": -1, "height": -1 }
+            }
+        },
+        "audio": {
+            "codec": "aac",
+            "bitrate": "192k"
+        },
+        "hardware_accerator": {
+            "u30_card": {
+                "installed_card": 1,
+                "device_count": 2
+            }
+        }
+    },
+    "supported": {
+        "video": {
+            "video_stream": {
+                "resolutions": [
+                    { "width": 2560, "height": 1440 },
+                    { "width": 1920, "height": 1080 },
+                    { "width": 1280, "height": 720 },
+                    { "width": 848, "height": 480 },
+                    { "width": 640, "height": 360 }
+                ],
+                "codecs": [
+                    {
+                        "type": "H264|AVC",
+                        "profiles": [
+                            "Constrained Baseline",
+                            "Baseline",
+                            "Main",
+                            "High",
+                            "High 10",
+                            "High 10 Intra"
+                        ],
+                        "max_level": 5.2
+                    },
+                    {
+                        "type": "H265|HEVC",
+                        "profiles": [
+                            "Main",
+                            "Main Intra",
+                            "Main10",
+                            "Main 10 Intra"
+                        ],
+                        "max_level": 5.2
+                    }
+                ]
+            },
+            "audio_stream": {
+                "codecs": [
+                    {
+                        "type": "AAC", 
+                        "profiles": [
+                            "Main",
+                            "LC",
+                            "SSR",
+                            "LTP",
+                            "SBR"
+                        ]
+                    },
+                    {
+                        "type": "MP3"
+                    }
+                ]
+            }
+        },
+        "audio": {}
+    }
+}

@@ -1,0 +1,207 @@
+# version: "3.8"
+# If you ever get this error 'Additional property <name of service e.g main-server> is not allowed
+# the problem is with indentation, thatis, fixed indentation.
+
+
+networks:
+  app_network:
+    driver: bridge
+
+services:
+  main-server:
+    container_name: main-server
+    build:
+      context: ./main-server
+    ports:
+      - "8080:8080"
+    develop:
+      watch:
+        - action: sync
+          path: ./main-server
+          target: /usr/src/app
+          ignore:
+            - node_modules/
+        - action: rebuild
+          path: ./main-server/package.json
+    # volumes:
+    #   - type: bind
+    #     source: ./main-server
+    #     target: /usr/src/app
+    #   - /usr/src/app/node_modules
+    networks:
+      - app_network
+    depends_on:
+      - kafka
+      - mysql
+      - minio
+      - opensearch
+      - redis
+    command: ["/bin/sh", "-c", "npm install && npm run dev"]
+    environment:
+      MINIO_ENDPOINT: minio
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    env_file:
+      - .env
+
+  transcoding-service:
+    container_name: transcoding-service
+    build:
+      context: ./transcoding-service
+    develop:
+      watch:
+        - action: sync
+          path: ./transcoding-service
+          target: /usr/src/app
+          ignore:
+            - node_modules/
+        - action: rebuild
+          path: ./transcoding-service/package.json
+    # volumes:
+    #   - type: bind
+    #     source: ./transcoding-service
+    #     target: /usr/src/app
+    #   - /usr/src/app/node_modules
+    networks:
+      - app_network
+    depends_on:
+      - kafka
+      - minio
+    command: ["/bin/sh", "-c", "npm install && npm run dev"]
+    environment:
+      MINIO_ENDPOINT: minio
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    env_file:
+      - .env
+
+  audio-transcoder:
+    container_name: audio-transcoder
+    build:
+      context: ./audio-transcoder
+    develop:
+      watch:
+        - action: sync
+          path: ./audio-transcoder
+          target: /usr/src/app
+          ignore:
+            - node_modules/
+        - action: rebuild
+          path: ./audio-transcoder/package.json
+    networks:
+      - app_network
+    depends_on:
+      - kafka
+      - minio
+      - opensearch
+    command: ["/bin/sh", "-c", "npm install && npm run dev"]
+    environment:
+      MINIO_ENDPOINT: minio
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    env_file:
+      - .env
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1  
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1  
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1 
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    ports:
+      - "9092:9092"
+    networks:
+      - app_network
+    depends_on:
+      - zookeeper
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    ports:
+      - "2181:2181"
+    networks:
+      - app_network
+
+  mysql:
+    image: mysql:8
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_USERNAME: ${DB_USERNAME}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_ROOT_HOST: "%"
+    ports:
+      - "3307:3306"
+    # command: --default-authentication-plugin=mysql_native_password
+    volumes:
+      - type: volume
+        source: mysql_data
+        target: /var/lib/mysql
+    networks:
+      - app_network
+
+  opensearch:
+    image: opensearchproject/opensearch:2.13.0
+    container_name: opensearch
+    environment:
+      - plugins.security.disabled=true
+      - cluster.name=opensearch-cluster
+      - node.name=opensearch
+      - discovery.seed_hosts=opensearch
+      - cluster.initial_cluster_manager_nodes=opensearch
+      - bootstrap.memory_lock=true  # along with the memlock settings below, disables swapping
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m  # minimum and maximum Java heap size, recommend setting both to 50% of system RAM
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${OPENSEARCH_INITIAL_ADMIN_PASSWORD}  
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "9200:9200"
+      - "9600:9600"
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    networks:
+      - app_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 || exit 1"]
+      interval: 1m30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    image: redis:7.2.4
+    container_name: redis
+    restart: always
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - app_network
+
+  minio:
+    image: quay.io/minio/minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    command: server /data --console-address ":9001"
+    networks:
+      - app_network
+
+volumes:
+  mysql_data:
+  redis_data:
+  opensearch_data:
+  minio_data:
